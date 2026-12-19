@@ -106,32 +106,22 @@ function renderNow() {
   ${eventsBlock(day)}`;
 }
 
-// Day bar: the halachic day (talit & tefillin → nightfall) with each zman as its illustration and a "now" marker.
-let barSel = null;
+// Day/night bar: from sunrise to sunset (or sunset to sunrise at night) with a marker for "now".
 function dayBar(day, ms, L) {
-  const z = day.zmanim, a = z.misheyakir?.t, b = z.tzeit?.t;
+  const z = day.zmanim, rise = z.netz?.t, set = z.shkia?.t;
+  if (rise == null || set == null) return '';
+  const near = (n) => computeDay(DateTime.fromISO(day.iso).plus({ days: n }).toISODate(), L, S.profile, S.overrides).zmanim;
+  let a, b, night = false;
+  if (ms < rise) { a = near(-1).shkia?.t; b = rise; night = true; }
+  else if (ms > set) { a = set; b = near(1).netz?.t; night = true; }
+  else { a = rise; b = set; }
   if (a == null || b == null) return '';
-  const pos = (t) => Math.min(100, Math.max(0, ((t - a) / (b - a)) * 100));
-  const ids = ['misheyakir', 'netz', 'sofShema', 'chatzot', 'minchaGedola', 'plag', 'candles', 'shkia', 'tzeit'].filter((id) => z[id]?.t != null);
-  const nextId = ids.find((id) => z[id].t > ms);
-  let lastUp = -99, lastDown = -99;
-  const marks = ids.map((id) => {
-    const p = pos(z[id].t);
-    let row = 'up';
-    if (p - lastUp < 9) row = p - lastDown < 9 ? 'up' : 'down';
-    if (row === 'up') lastUp = p; else lastDown = p;
-    const cls = z[id].t <= ms ? 'past' : id === nextId ? 'nxt' : '';
-    return `<button class="mk ${row} ${cls}" style="inset-inline-start:${p}%" data-bar="${id}" aria-label="${esc(nm(id))}">${icon(id)}</button>`;
-  }).join('');
-  const night = ms < a || ms > b;
-  const nowP = pos(ms);
-  const sel = barSel && z[barSel] ? barSel : nextId;
-  const cap = sel ? `${nm(sel)} — ${fmt(roundForDisplay(z[sel].t, z[sel].kind), L.tz)}` : '';
-  return `<div class="daybar"><div class="bararea">
-    <div class="track"><div class="fill" style="width:${nowP}%"></div></div>
-    ${marks}
-    <div class="now${night ? ' isnight' : ''}" style="inset-inline-start:${nowP}%"><span>${esc(night ? t().nightShort : fmt(ms, L.tz))}</span></div>
-  </div><p class="cap">${esc(cap)}</p></div>`;
+  const p = Math.min(100, Math.max(0, ((ms - a) / (b - a)) * 100));
+  const [i1, i2] = night ? ['shkia', 'netz'] : ['netz', 'shkia'];
+  const t1 = fmt(roundForDisplay(a, night ? 'end' : 'start'), L.tz), t2 = fmt(roundForDisplay(b, night ? 'start' : 'end'), L.tz);
+  return `<div class="daybar${night ? ' night' : ''}"><div class="track"><div class="fill" style="width:${p}%"></div>
+    <span class="me" style="inset-inline-start:${p}%"></span></div>
+    <div class="ends"><span>${icon(i1)}${t1}</span><span>${t2}${icon(i2)}</span></div></div>`;
 }
 
 // Large faint illustration behind the next-zman card, by time of day.
@@ -307,9 +297,8 @@ function checkReminders() {
 }
 
 document.addEventListener('click', (ev) => {
-  const b = ev.target.closest('[data-view],[data-act],[data-row],[data-rem-id],[data-cat],[data-bar]');
+  const b = ev.target.closest('[data-view],[data-act],[data-row],[data-rem-id],[data-cat]');
   if (!b) return;
-  if (b.dataset.bar) { barSel = b.dataset.bar; render(); return; }
   if (b.dataset.cat) { faqCat = b.dataset.cat; render(); window.scrollTo(0, 0); return; }
   if (b.dataset.act === 'faqback') { faqCat = null; render(); return; }
   if (b.dataset.remId) {
