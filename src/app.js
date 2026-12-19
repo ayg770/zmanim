@@ -197,6 +197,7 @@ function renderReminders() {
     return `<li><span class="rn nm">${icon(id)}${esc(nm(id))}</span><div class="chips">${preset.map((m) => `<button data-rem-id="${id}" data-rem-min="${m ?? ''}" class="${(cur ?? null) === m ? (m == null ? 'on off' : 'on') : ''}">${m == null ? esc(T.off) : m + ' ' + esc(T.m)}</button>`).join('')}
     <label class="own${custom ? ' on' : ''}"><input type="number" inputmode="numeric" min="1" max="600" data-rem-own="${id}" value="${custom ? cur : ''}" placeholder="${esc(T.own)}"> ${esc(T.m)}</label></div></li>`;
   }).join('')}</ul>
+  ${'Notification' in window && Notification.permission !== 'granted' ? `<button class="wide solid" data-act="perm">${esc(T.allowNotif)}</button>` : ''}
   <p class="note">${esc(T.notifNote)}</p>`;
 }
 
@@ -235,7 +236,16 @@ function render() {
   main.innerHTML = view === 'faq' ? renderFaq() : view === 'reminders' ? renderReminders() : view === 'now' ? renderNow() : view === 'today' ? renderToday() : view === 'shabbat' ? renderShabbat() : renderSettings();
 }
 
+async function sysNotify(msg) {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
+    if (reg) reg.showNotification('Зманим', { body: msg, icon: 'icons/icon-192.png', tag: msg });
+    else new Notification('Зманим', { body: msg });
+  } catch {}
+}
 function toast(msg) {
+  sysNotify(msg);
   const box = document.getElementById('toast');
   box.textContent = msg; box.hidden = false;
   clearTimeout(toast.h); toast.h = setTimeout(() => { box.hidden = true; }, 15000);
@@ -263,6 +273,7 @@ document.addEventListener('click', (ev) => {
     const v = b.dataset.remMin === '' ? undefined : +b.dataset.remMin;
     S.reminders = { ...S.reminders, [b.dataset.remId]: v }; save(); render(); return;
   }
+  if (b.dataset.act === 'perm') { try { Notification.requestPermission().then(() => render()); } catch {} return; }
   if (b.dataset.act === 'welcomeok') { S.welcomeDone = true; save(); render(); return; }
   if (b.dataset.act === 'welcome') { S.welcomeDone = false; save(); view = 'now'; render(); return; }
   if (b.dataset.act === 'rem') { prevView = view; view = 'reminders'; render(); return; }
