@@ -88,16 +88,24 @@ function renderNow() {
   const soon = next && next.t - ms <= 15 * 60000;
 
   return headerCard(day, L) + welcome() + `
-  <section class="hero">
+  <section class="nowline">
+    <div><p class="lbl2">${esc(t().now)}</p><p class="tnow">${fmt(ms, L.tz)}</p></div>
     <p class="period">${esc(title)}</p>
-    <div class="clock">
-      <div><p class="lbl">${esc(t().now)}</p><p class="tnow">${fmt(ms, L.tz)}</p></div>
-      ${next ? `<div class="nx"><p class="lbl">${esc(t().next)}${soon ? ` · <b class="soon">${esc(t().soon)}</b>` : ''}</p><p class="tnext">${fmt(next.t, L.tz)}</p></div>` : ''}
-    </div>
-    ${next ? `<h2 class="nm">${icon(next.id)}${esc(nextName(next))}</h2><p class="cd">${esc(t().in)} ${esc(dur(next.t - ms))}</p>` : ''}
   </section>
+  ${next ? `<section class="hero">
+    <p class="lbl">${esc(t().next)}${soon ? ` · <b class="soon">${esc(t().soon)}</b>` : ''}</p>
+    <h2 class="nm">${icon(next.id)}${esc(nextName(next))}</h2>
+    <p class="kind">${esc(isEnd(next) ? t().deadline : t().startsAt)}</p>
+    <div class="nxrow"><span class="tnext">${fmt(next.t, L.tz)}</span><span class="cd">${esc(t().in)}<br><b>${esc(dur(next.t - ms))}</b></span></div>
+  </section>` : ''}
   <ul class="list">${tl.slice(1, 6).map((e) => `<li><span class="nm">${icon(e.id)}${esc(nextName(e))}</span><b>${fmt(e.t, L.tz)}</b></li>`).join('')}</ul>
   ${eventsBlock(day)}`;
+}
+
+function isEnd(e) {
+  if (e.id === 'fastEnd') return true;
+  if (e.id === 'fastStart') return false;
+  return e.z?.kind === 'end';
 }
 
 function headerCard(day, L) {

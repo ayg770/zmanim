@@ -45,13 +45,16 @@ button,select,input{font:inherit;color:inherit}
 .own.on input{border-color:var(--acc);color:var(--acc)}
 .hero{background:var(--pri);color:var(--on);border-radius:20px;padding:22px 20px;margin:4px 0 14px;border:1px solid var(--line)}
 .hero h2{margin:2px 0 6px;font-size:26px;line-height:1.15}
-.period{margin:0 0 14px;font-size:15px;opacity:.85}
+.nowline{display:flex;align-items:center;gap:16px;margin:6px 0 14px;padding:0 2px}
+.nowline .tnow{font-size:34px;font-weight:500;line-height:1;margin:2px 0 0;font-variant-numeric:tabular-nums}
+.lbl2{margin:0;font-size:13px;color:var(--mut)}
+.period{margin:0;font-size:15px;color:var(--mut);border-inline-start:2px solid var(--line);padding-inline-start:14px}
+.kind{margin:10px 0 0;font-size:14px;opacity:.8}
+.nxrow{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.nxrow .tnext{font-size:60px;font-weight:700;line-height:1;color:var(--acc);font-variant-numeric:tabular-nums}
+.nxrow .cd{font-size:15px;opacity:.9;line-height:1.3;margin:0 0 4px}.nxrow .cd b{font-size:20px}
 .lbl{margin:0;font-size:13px;opacity:.75}
-.clock{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
-.clock>div{background:rgba(127,127,127,.15);border-radius:14px;padding:10px 12px}
-.clock p{margin:0}.tnow{font-size:40px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
-.tnext{font-size:40px;font-weight:700;line-height:1.1;color:var(--acc);font-variant-numeric:tabular-nums}
-.soon{color:var(--acc)}.cd{margin:0 0 12px;opacity:.85}
+.soon{color:var(--acc)}
 .chips{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
 .chips button{min-height:40px;min-width:60px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:14px;cursor:pointer}
 .chips button.on.off{background:var(--ink);border-color:var(--ink);color:var(--bg)}
