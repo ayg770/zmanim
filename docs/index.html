@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Зманим — прототип</title>
+<meta name="claude:search" content="Prototype phone app for Jewish halachic times (zmanim) in Russian and Hebrew. Shows what time period it is now, the next zman with a countdown, the day's times, a Shabbat screen and settings for method, city, visible times and reminders. Similar to a zmanim or luach app.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1d4e89">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark}
+body{--bg:#ffffff;--ink:#14213a;--mut:#5d6b82;--pri:#1d4e89;--on:#ffffff;--acc:#e4572e;--card:#f1f4f9;--line:#dfe5ee}
+body[data-theme=light]{--bg:#fafafa;--ink:#111;--mut:#666;--pri:#ffffff;--on:#111;--acc:#0f7b6c;--card:#f0f0f0;--line:#ddd}
+body[data-theme=night]{--bg:#0e1522;--ink:#e8ecf3;--mut:#93a0b5;--pri:#17233a;--on:#e8ecf3;--acc:#8ab4ff;--card:#17233a;--line:#24324d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;padding-bottom:76px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{max-width:560px;margin:0 auto;padding:0 16px}
+button,select,input{font:inherit;color:inherit}
+</style>
+</head>
+<body data-theme="classic">
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:16px 0 10px}
+.top div{display:grid}.top span{color:var(--mut);font-size:14px}
+.rembtn{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--acc);background:none;color:var(--acc);font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
+.nm{display:inline-flex;align-items:center;gap:10px}.ic{flex:none;color:var(--acc);opacity:.9}
+.hero .ic{color:var(--on)}
+.search{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px;margin:0 0 12px}
+.qa{border-bottom:1px solid var(--line);padding:4px 0}.qa summary{cursor:pointer;padding:10px 0;list-style:none}.qa summary::-webkit-details-marker{display:none}
+.qa p{margin:0 0 10px;padding-inline-start:34px}.qa .src{font-size:13px;color:var(--mut)}
+.ask{margin-top:18px}.ask p{margin:4px 0}.wide:disabled{opacity:.5}
+.welcome{border:2px solid var(--acc);background:var(--bg);margin-bottom:14px}.welcome h2{margin:4px 0 8px;font-size:22px}
+.welcome ol{margin:0;padding-inline-start:22px}.welcome li{margin-bottom:12px}.welcome li p{margin:4px 0;font-size:15px}
+.wide.solid{background:var(--acc);color:#fff}
+.prof{margin:-4px 0 10px;font-size:13px;color:var(--mut)}
+.wide{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--acc);background:none;color:var(--acc);font-size:16px;font-weight:500;margin:8px 0}
+.list.remlist li{display:block}.rn{display:block;margin-bottom:6px}
+.own{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut)}
+.own input{width:72px;min-height:40px;border-radius:20px;border:1px solid var(--line);background:var(--card);padding:0 10px;font-size:16px;text-align:center}
+.own.on input{border-color:var(--acc);color:var(--acc)}
+.hero{background:var(--pri);color:var(--on);border-radius:20px;padding:22px 20px;margin:4px 0 14px;border:1px solid var(--line)}
+.hero h2{margin:2px 0 6px;font-size:26px;line-height:1.15}
+.period{margin:0 0 14px;font-size:15px;opacity:.85}
+.lbl{margin:0;font-size:13px;opacity:.75}
+.clock{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.clock>div{background:rgba(127,127,127,.15);border-radius:14px;padding:10px 12px}
+.clock p{margin:0}.tnow{font-size:40px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.tnext{font-size:40px;font-weight:700;line-height:1.1;color:var(--acc);font-variant-numeric:tabular-nums}
+.soon{color:var(--acc)}.cd{margin:0 0 12px;opacity:.85}
+.chips{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.chips button{min-height:40px;min-width:60px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:14px;cursor:pointer}
+.chips button.on.off{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.chips button.on{background:var(--acc);border-color:var(--acc);color:#fff;opacity:1}
+.list{list-style:none;margin:0 0 14px;padding:0}
+.list li{display:flex;justify-content:space-between;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line)}
+.list b{font-variant-numeric:tabular-nums;font-weight:500}
+.rows li{display:block;cursor:pointer}.r1{display:flex;justify-content:space-between;gap:12px}
+.ex{margin:8px 0 0;color:var(--mut);font-size:14px}.warnt{color:var(--acc)}
+.ops{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:13px;color:var(--mut)}
+.card{background:var(--card);border-radius:14px;padding:12px 14px;margin:0 0 14px}
+.card p{margin:3px 0}.warn{border-inline-start:4px solid var(--acc);font-size:14px}
+.daynav{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.daynav button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:22px}
+.shab .sub{margin:0 0 14px;opacity:.8;font-size:14px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pair div{background:rgba(127,127,127,.15);border-radius:14px;padding:10px 12px;display:grid}
+.pair strong{font-size:34px;color:var(--acc);line-height:1.1}
+h3{font-size:15px;color:var(--mut);margin:18px 0 4px;font-weight:500}
+.set label{display:grid;gap:4px;margin:12px 0;font-size:14px;color:var(--mut)}
+.set select,.set input{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px;font-size:16px}
+.coords{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+.coords button{min-width:56px;border-radius:10px;border:0;background:var(--acc);color:#fff}
+.note{font-size:13px;color:var(--mut)}
+.vis li{align-items:center}.chk{display:flex!important;align-items:center;gap:8px;margin:0!important;color:var(--ink)!important;font-size:15px!important}
+.chk input{width:22px;min-height:22px}.rem{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);white-space:nowrap}
+.rem select{width:76px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:0 6px;font-size:16px}
+</style>
+<main id="main"><p style="padding:40px 0;text-align:center">Загрузка…</p></main>
+<style>
+.tabs{position:fixed;inset-inline:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--bg);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.tabs button{min-height:48px;border:0;background:none;border-radius:12px;font-size:13px;color:var(--mut);padding:0 2px}
+.tabs .on{background:var(--card);color:var(--ink);font-weight:500}
+#toast{position:fixed;inset-inline:16px;bottom:84px;background:var(--acc);color:#fff;padding:14px 16px;border-radius:14px;font-weight:500;max-width:528px;margin:0 auto}
+</style>
+<nav class="tabs"><button data-view="now">Сейчас</button><button data-view="today">Сегодня</button><button data-view="shabbat">Шаббат</button><button data-view="faq">Вопросы</button><button data-view="settings">Настройки</button></nav>
+<div id="toast" hidden role="status"></div>
+<script src="app.js"></script>
+<script>{try{if("serviceWorker"in navigator&&location.protocol==="https:"&&!/claude/.test(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}}</script>
+</body>
+</html>

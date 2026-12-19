@@ -1,0 +1,277 @@
+// Prototype UI. All calculations come from engine.js / calendar.js; this file only shows them.
+import tzlookup from 'tz-lookup';
+import { DateTime } from 'luxon';
+import { computeDay, roundForDisplay, fmt } from './engine.js';
+import { PROFILES, OVERRIDES } from './profiles.js';
+import { getDay, getShabbat } from './calendar.js';
+import { UI, ZMAN_NAMES, ZMAN_EXPLAIN, DOW_LONG, plural } from './i18n.js';
+import { CITIES } from './cities.js';
+import { icon } from './icons.js';
+import { FAQ, FAQ_CATS } from './faq.js';
+
+const KEY = 'zmanim-proto-v1';
+const ALL_IDS = ['alos', 'misheyakir', 'netz', 'sofShema', 'sofTefila', 'chatzot', 'minchaGedola', 'minchaKetana', 'plag', 'candles', 'candlesAfter', 'shkia', 'tzeit', 'havdala', 'chatzotLaila'];
+const DEFAULTS = {
+  lang: 'ru', theme: 'classic', city: 0, custom: null, profile: 'chabad', overrides: {},
+  visible: ['misheyakir', 'netz', 'sofShema', 'sofTefila', 'chatzot', 'minchaGedola', 'plag', 'candles', 'candlesAfter', 'shkia', 'tzeit', 'havdala'],
+  reminders: { sofShema: 15, sofTefila: 15, candles: 15 },
+};
+let S = load();
+let view = 'now', prevView = 'now', dayOffset = 0, openRow = null;
+const fired = new Set();
+
+function load() { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const t = () => UI[S.lang];
+const nm = (id) => ZMAN_NAMES[id]?.[S.lang] || id;
+
+function loc() {
+  if (S.custom) return { ...S.custom, tz: tzlookup(S.custom.lat, S.custom.lng), name: S.custom.name || `${S.custom.lat.toFixed(2)}, ${S.custom.lng.toFixed(2)}` };
+  const c = CITIES[S.city] || CITIES[0];
+  return { lat: c[2], lng: c[3], tz: tzlookup(c[2], c[3]), name: S.lang === 'he' ? c[1] : c[0] };
+}
+const settings = () => ({ profile: S.profile, overrides: S.overrides, lang: S.lang });
+const nowIn = (L) => DateTime.now().setZone(L.tz);
+const show = (z, id) => fmt(roundForDisplay(z?.t, z?.kind), loc().tz);
+
+function dur(ms) {
+  const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60), r = m % 60;
+  return h ? `${h} ${t().h} ${r} ${t().m}` : `${r} ${t().m}`;
+}
+
+// What period are we in now?
+const PERIODS = {
+  ru: { night: 'Ночь', alos: 'Рассвет — для тфилин ещё рано', misheyakir: 'Можно надевать талит и тфилин', netz: 'Время утреннего Шма и Шахарит', sofShema: 'Время Шахарит', sofTefila: 'Шахарит — ещё можно до полудня', chatzot: 'Полдень — для Минхи ещё рано', minchaGedola: 'Время Минхи', shkia: 'Сумерки (бейн а-шмашот)', tzeit: 'Время Маарива и вечернего Шма', chatzotLaila: 'Ночь, после полуночи', shabbat: 'Шаббат шалом', yomtov: 'Праздник' },
+  he: { night: 'לילה', alos: 'עלות השחר – מוקדם לתפילין', misheyakir: 'אפשר להניח טלית ותפילין', netz: 'זמן ק״ש ותפילת שחרית', sofShema: 'זמן תפילת שחרית', sofTefila: 'שחרית – אפשר עד חצות', chatzot: 'חצות – מוקדם למנחה', minchaGedola: 'זמן מנחה', shkia: 'בין השמשות', tzeit: 'זמן ערבית וק״ש של ערבית', chatzotLaila: 'לילה, אחרי חצות', shabbat: 'שבת שלום', yomtov: 'חג שמח' },
+};
+const ORDER = ['alos', 'misheyakir', 'netz', 'sofShema', 'sofTefila', 'chatzot', 'minchaGedola', 'shkia', 'tzeit', 'chatzotLaila'];
+
+function timeline(L, iso) {
+  // Today's and tomorrow's zmanim as one sorted list of events.
+  const out = [];
+  for (const d of [iso, DateTime.fromISO(iso).plus({ days: 1 }).toISODate()]) {
+    const day = getDay(d, L, settings());
+    for (const [id, z] of Object.entries(day.zmanim)) if (z?.t != null) out.push({ id, t: roundForDisplay(z.t, z.kind), z, day });
+    for (const f of day.fasts) {
+      if (f.start != null) out.push({ id: 'fastStart', t: f.start, label: f.name, day });
+      if (f.end != null) out.push({ id: 'fastEnd', t: roundForDisplay(f.end, 'start'), label: f.name, day });
+    }
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+function welcome() {
+  if (S.welcomeDone) return '';
+  const T = t();
+  return `<section class="card welcome"><h2>${esc(T.wTitle)}</h2>
+  <ol>
+    <li><b>${esc(T.w1)}</b><p>${esc(T.w1a)}</p><p>${esc(T.w1i)}</p></li>
+    <li><b>${esc(T.w2)}</b><p>${esc(T.w2a)}</p><button class="wide" data-act="rem">${esc(T.setReminders)}</button></li>
+  </ol>
+  <p class="note">${esc(T.notifNote)}</p>
+  <button class="wide solid" data-act="welcomeok">${esc(T.understood)}</button></section>`;
+}
+
+function renderNow() {
+  const L = loc(), now = nowIn(L), iso = now.toISODate(), day = getDay(iso, L, settings());
+  if (day.polar) return headerCard(day, L) + `<div class="card warn">${esc(day.polar === 'day' ? t().polarDay : t().polarNight)}</div>`;
+  const ms = now.toMillis();
+  let period = 'night';
+  for (const id of ORDER) if (day.zmanim[id]?.t != null && ms >= day.zmanim[id].t) period = id;
+  const isSat = day.dow === 6;
+  const inShabbat = (isSat && !(day.zmanim.havdala && ms >= day.zmanim.havdala.t)) || (day.dow === 5 && day.zmanim.candles && ms >= day.zmanim.candles.t);
+  const title = inShabbat ? PERIODS[S.lang].shabbat : PERIODS[S.lang][period];
+  const tl = timeline(L, iso).filter((e) => e.t > ms && (S.visible.includes(e.id) || e.id.startsWith('fast')));
+  const next = tl[0];
+  const nextName = (e) => (e.label ? `${nm(e.id)}: ${e.label}` : nm(e.id));
+  const soon = next && next.t - ms <= 15 * 60000;
+
+  return headerCard(day, L) + welcome() + `
+  <section class="hero">
+    <p class="period">${esc(title)}</p>
+    <div class="clock">
+      <div><p class="lbl">${esc(t().now)}</p><p class="tnow">${fmt(ms, L.tz)}</p></div>
+      ${next ? `<div class="nx"><p class="lbl">${esc(t().next)}${soon ? ` · <b class="soon">${esc(t().soon)}</b>` : ''}</p><p class="tnext">${fmt(next.t, L.tz)}</p></div>` : ''}
+    </div>
+    ${next ? `<h2 class="nm">${icon(next.id)}${esc(nextName(next))}</h2><p class="cd">${esc(t().in)} ${esc(dur(next.t - ms))}</p>` : ''}
+  </section>
+  <ul class="list">${tl.slice(1, 6).map((e) => `<li><span class="nm">${icon(e.id)}${esc(nextName(e))}</span><b>${fmt(e.t, L.tz)}</b></li>`).join('')}</ul>
+  ${eventsBlock(day)}`;
+}
+
+function headerCard(day, L) {
+  const p = PROFILES[S.profile];
+  return `<header class="top"><div><b>${esc(L.name)}</b><span>${esc(DOW_LONG[S.lang][day.dow])} · ${esc(day.hebDate)}</span></div>
+  <button class="rembtn" data-act="rem">${esc(t().setReminders)}</button></header>
+  <p class="prof">${esc(p.name[S.lang])}</p>${p.status === 'pending' ? `<div class="card warn">${esc(t().pending)}</div>` : ''}`;
+}
+
+function eventsBlock(day) {
+  const items = [...day.holidays.filter((h) => !day.fasts.some((f) => f.name === h)), ...day.chabad];
+  if (day.omer) items.push(`${t().omer}: ${day.omer} ${S.lang === 'ru' ? plural(day.omer, 'день', 'дня', 'дней') : t().day}`);
+  for (const f of day.fasts) {
+    const a = fmt(f.start, loc().tz) + (f.startHighLat ? '*' : ''), b = f.end ? fmt(roundForDisplay(f.end, 'start'), loc().tz) : null;
+    items.push(S.lang === 'he' ? `${f.name}: ${f.beginsTonight ? 'מתחיל הערב ב-' + a : 'מ-' + a + ' עד ' + b}` : `${t().fast} — ${f.name}: ${f.beginsTonight ? 'начинается сегодня в ' + a : 'с ' + a + ' до ' + b}`);
+  }
+  return items.length ? `<div class="card ev">${items.map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : '';
+}
+
+function otherOpinions(id, iso, L) {
+  if (!['alos', 'misheyakir', 'sofShema', 'sofTefila', 'tzeit', 'havdala', 'plag'].includes(id)) return '';
+  const rows = Object.keys(PROFILES).filter((p) => p !== S.profile).map((p) => {
+    const d = computeDay(iso, L, p, {}, { motzeiShabbatOrYT: true });
+    const z = d.zmanim[id];
+    return z ? `<span>${esc(PROFILES[p].name[S.lang])}: <b>${show(z)}</b></span>` : '';
+  }).join('');
+  return rows ? `<div class="ops">${rows}</div>` : '';
+}
+
+function renderToday() {
+  const L = loc(), iso = nowIn(L).plus({ days: dayOffset }).toISODate(), day = getDay(iso, L, settings());
+  const ids = ALL_IDS.filter((id) => S.visible.includes(id) && day.zmanim[id]);
+  return headerCard(day, L) + `
+  <nav class="daynav"><button data-act="prev" aria-label="prev">‹</button><span>${esc(DateTime.fromISO(iso).toFormat('dd.MM.yyyy'))}</span><button data-act="next" aria-label="next">›</button></nav>
+  ${day.polar ? `<div class="card warn">${esc(day.polar === 'day' ? t().polarDay : t().polarNight)}</div>` : ''}
+  ${eventsBlock(day)}
+  <ul class="list rows">${ids.map((id) => {
+    const z = day.zmanim[id], open = openRow === id;
+    return `<li class="row${open ? ' open' : ''}" data-row="${id}"><div class="r1"><span class="nm">${icon(id)}${esc(nm(id))}${z.highLat ? ' *' : ''}</span><b>${show(z)}</b></div>
+    ${open ? `<p class="ex">${esc(ZMAN_EXPLAIN[id === 'candlesAfter' ? 'candles' : id]?.[S.lang] || '')}</p>${z.highLat ? `<p class="ex warnt">* ${esc(t().highLat)}</p>` : ''}${otherOpinions(id, iso, L)}` : ''}</li>`;
+  }).join('')}</ul>`;
+}
+
+function renderShabbat() {
+  const L = loc(), { fri, sat } = getShabbat(nowIn(L).toISODate(), L, settings());
+  const line = (id, z) => (z ? `<li><span class="nm">${icon(id)}${esc(nm(id))}</span><b>${show(z)}</b></li>` : '');
+  const mev = sat.mevarchim;
+  return `<section class="hero shab"><p class="lbl">${esc(t().parsha)}</p><h2>${esc(sat.parsha || sat.holidays[0] || '')}</h2>
+  <p class="sub"><span dir="ltr">${esc(DateTime.fromISO(fri.iso).toFormat('dd.MM'))}–${esc(DateTime.fromISO(sat.iso).toFormat('dd.MM'))}</span> · ${esc(sat.hebDate)}</p>
+  <div class="pair"><div><small>${esc(nm('candles'))}</small><strong>${show(fri.zmanim.candles || fri.zmanim.candlesAfter)}</strong></div>
+  <div><small>${esc(nm('havdala'))}</small><strong>${show(sat.zmanim.havdala || sat.zmanim.candlesAfter)}</strong></div></div></section>
+  <h3>${esc(DOW_LONG[S.lang][5])}</h3><ul class="list">${line('plag', fri.zmanim.plag)}${line('candles', fri.zmanim.candles)}${line('shkia', fri.zmanim.shkia)}${line('tzeit', fri.zmanim.tzeit)}</ul>
+  <h3>${esc(DOW_LONG[S.lang][6])}</h3><ul class="list">${line('sofShema', sat.zmanim.sofShema)}${line('sofTefila', sat.zmanim.sofTefila)}${line('minchaGedola', sat.zmanim.minchaGedola)}${line('shkia', sat.zmanim.shkia)}${line('havdala', sat.zmanim.havdala)}</ul>
+  ${sat.avot || mev || sat.holidays.length || sat.chabad.length ? `<div class="card ev">
+    ${sat.avot ? `<p>${esc(t().avot)}: ${esc(sat.avot)}</p>` : ''}
+    ${mev ? `<p><b>${esc(t().mevarchim)} — ${esc(mev.month)}</b></p><p>${esc(t().molad)}: ${esc(mev.molad)}</p><p>${esc(t().roshChodesh)}: ${esc(mev.roshChodesh)}</p>` : ''}
+    ${[...fri.holidays, ...sat.holidays, ...fri.chabad, ...sat.chabad].map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}`;
+}
+
+function renderSettings() {
+  const T = t(), L = loc();
+  const opt = (v, cur, label) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(label)}</option>`;
+  return `<div class="set">
+  <label>${esc(T.lang)}<select id="lang">${opt('ru', S.lang, 'Русский')}${opt('he', S.lang, 'עברית')}</select></label>
+  <label>${esc(T.theme)}<select id="theme">${opt('classic', S.theme, S.lang === 'ru' ? 'Классика' : 'קלאסי')}${opt('light', S.theme, S.lang === 'ru' ? 'Светлая' : 'בהיר')}${opt('night', S.theme, S.lang === 'ru' ? 'Ночь' : 'לילה')}</select></label>
+  <label>${esc(T.city)}<select id="city">${CITIES.map((c, i) => opt(i, S.custom ? -1 : S.city, S.lang === 'he' ? c[1] : c[0])).join('')}${opt(-1, S.custom ? -1 : S.city, S.lang === 'ru' ? 'Свои координаты…' : 'קואורדינטות…')}</select></label>
+  <div class="coords"><input id="lat" inputmode="decimal" placeholder="lat" value="${S.custom ? S.custom.lat : ''}"><input id="lng" inputmode="decimal" placeholder="lng" value="${S.custom ? S.custom.lng : ''}"><button data-act="coords">OK</button></div>
+  <p class="note">${esc(L.tz)} · ${esc(S.lang === 'ru' ? 'GPS будет в приложении из Google Play' : 'GPS יהיה באפליקציה מ-Google Play')}</p>
+  <label>${esc(T.profile)}<select id="profile">${Object.entries(PROFILES).map(([k, p]) => opt(k, S.profile, p.name[S.lang] + (p.status === 'pending' ? ' ⚠' : ''))).join('')}</select></label>
+  <label>${esc(T.candleMin)}<select id="candleMinutes">${opt('', S.overrides.candleMinutes || '', '—')}${OVERRIDES.candleMinutes.map((m) => opt(m, S.overrides.candleMinutes || '', m)).join('')}</select></label>
+  <label>${esc(T.havdalaM)}<select id="havdala">${opt('', S.overrides.havdala || '', '—')}${OVERRIDES.havdala.map((o) => opt(o.id, S.overrides.havdala || '', o[S.lang])).join('')}</select></label>
+  <label>${esc(T.misheyakirM)}<select id="misheyakir">${opt('', S.overrides.misheyakir || '', '—')}${OVERRIDES.misheyakir.map((o) => opt(o.id, S.overrides.misheyakir || '', o[S.lang])).join('')}</select></label>
+  <button class="wide" data-act="rem">${esc(T.setReminders)}</button>
+  <button class="wide" data-act="welcome">${esc(T.howInstall)}</button>
+  <h3>${esc(T.visible)}</h3>
+  <ul class="list vis">${ALL_IDS.filter((id) => id !== 'candlesAfter').map((id) => `<li><label class="chk"><input type="checkbox" data-vis="${id}"${S.visible.includes(id) ? ' checked' : ''}> ${esc(nm(id))}</label></li>`).join('')}</ul>
+  <p class="note">${esc(T.notifNote)}</p></div>`;
+}
+
+const REM_IDS = ['alos', 'misheyakir', 'netz', 'sofShema', 'sofTefila', 'chatzot', 'minchaGedola', 'plag', 'candles', 'shkia', 'tzeit', 'havdala', 'fastStart', 'fastEnd'];
+function renderReminders() {
+  const T = t();
+  return `<header class="top"><b>${esc(T.setReminders)}</b><button class="rembtn" data-act="remdone">${esc(T.done)}</button></header>
+  <p class="note">${esc(T.remHelp)}</p>
+  <ul class="list remlist">${REM_IDS.map((id) => {
+    const cur = S.reminders[id];
+    const preset = [null, 5, 10, 15];
+    const custom = cur != null && !preset.includes(cur);
+    return `<li><span class="rn nm">${icon(id)}${esc(nm(id))}</span><div class="chips">${preset.map((m) => `<button data-rem-id="${id}" data-rem-min="${m ?? ''}" class="${(cur ?? null) === m ? (m == null ? 'on off' : 'on') : ''}">${m == null ? esc(T.off) : m + ' ' + esc(T.m)}</button>`).join('')}
+    <label class="own${custom ? ' on' : ''}"><input type="number" inputmode="numeric" min="1" max="600" data-rem-own="${id}" value="${custom ? cur : ''}" placeholder="${esc(T.own)}"> ${esc(T.m)}</label></div></li>`;
+  }).join('')}</ul>
+  <p class="note">${esc(T.notifNote)}</p>`;
+}
+
+let faqQuery = '';
+function renderFaq() {
+  const T = t(), L = S.lang, q = faqQuery.trim().toLowerCase();
+  const hit = (it) => !q || (it[2][L][0] + ' ' + it[2][L][1]).toLowerCase().includes(q);
+  const cats = FAQ_CATS.map((c) => {
+    const items = FAQ.filter((it) => it[0] === c.id && hit(it));
+    if (!items.length) return '';
+    return `<h3 class="nm">${icon(c.icon)}${esc(c[L])}</h3>${items.map((it) => `<details class="qa"><summary><span class="nm">${icon(it[1])}${esc(it[2][L][0])}</span></summary><p>${esc(it[2][L][1])}</p><p class="src">${esc(T.source)}: ${esc(it[3])}</p></details>`).join('')}`;
+  }).join('');
+  return `<header class="top"><b>${esc(T.faq)}</b></header>
+  <input id="faqq" class="search" type="search" placeholder="${esc(T.search)}" value="${esc(faqQuery)}">
+  <div class="card warn">${esc(T.faqDraft)}</div>
+  <div id="faqlist">${cats || `<p class="note">${esc(T.noResults)}</p>`}</div>
+  <div class="card ask"><b>${esc(T.notFound)}</b><p>${esc(T.askLater)}</p><button class="wide" disabled>${esc(T.askBtn)}</button></div>`;
+}
+
+function render() {
+  document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'he' ? 'rtl' : 'ltr';
+  document.body.dataset.theme = S.theme;
+  const T = t();
+  document.querySelectorAll('[data-view]').forEach((b) => { b.textContent = T[b.dataset.view]; b.classList.toggle('on', b.dataset.view === (view === 'reminders' ? prevView : view)); });
+  const main = document.getElementById('main');
+  main.innerHTML = view === 'faq' ? renderFaq() : view === 'reminders' ? renderReminders() : view === 'now' ? renderNow() : view === 'today' ? renderToday() : view === 'shabbat' ? renderShabbat() : renderSettings();
+}
+
+function toast(msg) {
+  const box = document.getElementById('toast');
+  box.textContent = msg; box.hidden = false;
+  clearTimeout(toast.h); toast.h = setTimeout(() => { box.hidden = true; }, 15000);
+}
+// Reminders: checked every 10 s while the page is open.
+function checkReminders() {
+  const L = loc(), ms = nowIn(L).toMillis();
+  for (const e of timeline(L, nowIn(L).toISODate())) {
+    const before = S.reminders[e.id === 'candlesAfter' ? 'candles' : e.id];
+    if (before == null || before === '') continue;
+    const at = e.t - before * 60000, key = e.id + e.t;
+    if (ms >= at && ms < e.t && !fired.has(key)) {
+      fired.add(key);
+      toast(`${t().soon}: ${nm(e.id)} — ${fmt(e.t, L.tz)} (${t().in} ${dur(e.t - ms)})`);
+    }
+  }
+}
+
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-view],[data-act],[data-row],[data-rem-id]');
+  if (!b) return;
+  if (b.dataset.remId) {
+    const v = b.dataset.remMin === '' ? undefined : +b.dataset.remMin;
+    S.reminders = { ...S.reminders, [b.dataset.remId]: v }; save(); render(); return;
+  }
+  if (b.dataset.act === 'welcomeok') { S.welcomeDone = true; save(); render(); return; }
+  if (b.dataset.act === 'welcome') { S.welcomeDone = false; save(); view = 'now'; render(); return; }
+  if (b.dataset.act === 'rem') { prevView = view; view = 'reminders'; render(); return; }
+  if (b.dataset.act === 'remdone') { view = prevView || 'now'; render(); return; }
+  if (b.dataset.view) { view = b.dataset.view; openRow = null; render(); }
+  else if (b.dataset.act === 'prev') { dayOffset--; render(); }
+  else if (b.dataset.act === 'next') { dayOffset++; render(); }
+  else if (b.dataset.act === 'coords') {
+    const lat = parseFloat(document.getElementById('lat').value.replace(',', '.')), lng = parseFloat(document.getElementById('lng').value.replace(',', '.'));
+    if (isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) { S.custom = { lat, lng }; save(); render(); }
+  } else if (b.dataset.row) { openRow = openRow === b.dataset.row ? null : b.dataset.row; render(); }
+});
+document.addEventListener('input', (ev) => {
+  if (ev.target.id !== 'faqq') return;
+  faqQuery = ev.target.value;
+  const tmp = document.createElement('div'); tmp.innerHTML = renderFaq();
+  document.getElementById('faqlist').innerHTML = tmp.querySelector('#faqlist').innerHTML;
+});
+document.addEventListener('change', (ev) => {
+  const el = ev.target;
+  if (el.id === 'lang' || el.id === 'theme' || el.id === 'profile') S[el.id] = el.value;
+  else if (el.id === 'city') { const v = +el.value; if (v >= 0) { S.city = v; S.custom = null; } }
+  else if (['candleMinutes', 'havdala', 'misheyakir'].includes(el.id)) { S.overrides = { ...S.overrides, [el.id]: el.id === 'candleMinutes' ? (+el.value || undefined) : (el.value || undefined) }; }
+  else if (el.dataset.vis) { const id = el.dataset.vis; S.visible = el.checked ? [...new Set([...S.visible, id, ...(id === 'candles' ? ['candlesAfter'] : [])])] : S.visible.filter((x) => x !== id && !(id === 'candles' && x === 'candlesAfter')); }
+  else if (el.dataset.remOwn) { const n = Math.round(+el.value); S.reminders = { ...S.reminders, [el.dataset.remOwn]: el.value === '' || !(n > 0) ? undefined : Math.min(600, n) }; }
+  else return;
+  save(); render();
+});
+
+render();
+setInterval(() => { if (view === 'now') render(); checkReminders(); }, 10000);
+checkReminders();
