@@ -17,7 +17,7 @@ body{--bg:#ffffff;--ink:#14213a;--mut:#5d6b82;--pri:#1d4e89;--on:#ffffff;--acc:#
 body[data-theme=light]{--bg:#fafafa;--ink:#111;--mut:#666;--pri:#ffffff;--on:#111;--acc:#0f7b6c;--card:#f0f0f0;--line:#ddd}
 body[data-theme=night]{--bg:#0e1522;--ink:#e8ecf3;--mut:#93a0b5;--pri:#17233a;--on:#e8ecf3;--acc:#8ab4ff;--card:#17233a;--line:#24324d}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;padding-bottom:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 main{max-width:560px;margin:0 auto;padding:0 16px}
 button,select,input{font:inherit;color:inherit}
@@ -33,6 +33,11 @@ button,select,input{font:inherit;color:inherit}
 .search{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px;margin:0 0 12px}
 .qa{border-bottom:1px solid var(--line);padding:4px 0}.qa summary{cursor:pointer;padding:10px 0;list-style:none}.qa summary::-webkit-details-marker{display:none}
 .qa p{margin:0 0 10px;padding-inline-start:34px}.qa .src{font-size:13px;color:var(--mut)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{display:grid;gap:8px;justify-items:start;text-align:start;padding:16px 14px;min-height:112px;border-radius:16px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:15px;font-weight:500;line-height:1.25}
+.tile .ic{width:30px;height:30px}.tile small{color:var(--mut);font-weight:400;font-size:13px}
+.back{display:block;border:0;background:none;color:var(--acc);font-size:15px;padding:6px 0;min-height:44px;cursor:pointer}
+.cath{font-size:18px;color:var(--ink);margin:4px 0 6px}.draft{margin-top:14px}
 .ask{margin-top:18px}.ask p{margin:4px 0}.wide:disabled{opacity:.5}
 .welcome{border:2px solid var(--acc);background:var(--bg);margin-bottom:14px}.welcome h2{margin:4px 0 8px;font-size:22px}
 .welcome ol{margin:0;padding-inline-start:22px}.welcome li{margin-bottom:12px}.welcome li p{margin:4px 0;font-size:15px}
@@ -86,8 +91,8 @@ h3{font-size:15px;color:var(--mut);margin:18px 0 4px;font-weight:500}
 <main id="main"><p style="padding:40px 0;text-align:center">Загрузка…</p></main>
 <style>
 .tabs{position:fixed;inset-inline:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--bg);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-.tabs button{min-height:48px;border:0;background:none;border-radius:12px;font-size:13px;color:var(--mut);padding:0 2px}
-.tabs .on{background:var(--card);color:var(--ink);font-weight:500}
+.tabs button{min-height:56px;border:0;background:none;border-radius:12px;font-size:12px;color:var(--mut);padding:4px 2px;display:grid;justify-items:center;gap:2px}.tabs .ic{color:currentColor;opacity:1}
+.tabs .on{background:var(--card);color:var(--acc);font-weight:500}
 #toast{position:fixed;inset-inline:16px;bottom:84px;background:var(--acc);color:#fff;padding:14px 16px;border-radius:14px;font-weight:500;max-width:528px;margin:0 auto}
 </style>
 <nav class="tabs"><button data-view="now">Сейчас</button><button data-view="today">Сегодня</button><button data-view="shabbat">Шаббат</button><button data-view="faq">Вопросы</button><button data-view="settings">Настройки</button></nav>

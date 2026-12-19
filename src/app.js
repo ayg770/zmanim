@@ -200,19 +200,29 @@ function renderReminders() {
   <p class="note">${esc(T.notifNote)}</p>`;
 }
 
-let faqQuery = '';
-function renderFaq() {
+let faqQuery = '', faqCat = null;
+function faqItem(it, L, T) {
+  return `<details class="qa"><summary><span class="nm">${icon(it[1])}${esc(it[2][L][0])}</span></summary><p>${esc(it[2][L][1])}</p>${it[3] ? `<p class="src">${esc(T.source)}: ${esc(it[3])}</p>` : ''}</details>`;
+}
+function faqBody() {
   const T = t(), L = S.lang, q = faqQuery.trim().toLowerCase();
-  const hit = (it) => !q || (it[2][L][0] + ' ' + it[2][L][1]).toLowerCase().includes(q);
-  const cats = FAQ_CATS.map((c) => {
-    const items = FAQ.filter((it) => it[0] === c.id && hit(it));
-    if (!items.length) return '';
-    return `<h3 class="nm">${icon(c.icon)}${esc(c[L])}</h3>${items.map((it) => `<details class="qa"><summary><span class="nm">${icon(it[1])}${esc(it[2][L][0])}</span></summary><p>${esc(it[2][L][1])}</p><p class="src">${esc(T.source)}: ${esc(it[3])}</p></details>`).join('')}`;
-  }).join('');
+  if (q) {
+    const items = FAQ.filter((it) => (it[2][L][0] + ' ' + it[2][L][1]).toLowerCase().includes(q));
+    return items.length ? items.map((it) => faqItem(it, L, T)).join('') : `<p class="note">${esc(T.noResults)}</p>`;
+  }
+  if (faqCat) {
+    const c = FAQ_CATS.find((x) => x.id === faqCat);
+    return `<button class="back" data-act="faqback">‹ ${esc(T.allTopics)}</button><h3 class="nm cath">${icon(c.icon)}${esc(c[L])}</h3>` +
+      FAQ.filter((it) => it[0] === faqCat).map((it) => faqItem(it, L, T)).join('');
+  }
+  return `<div class="tiles">${FAQ_CATS.map((c) => `<button class="tile" data-cat="${c.id}">${icon(c.icon)}<span>${esc(c[L])}</span><small>${FAQ.filter((it) => it[0] === c.id).length}</small></button>`).join('')}</div>`;
+}
+function renderFaq() {
+  const T = t();
   return `<header class="top"><b>${esc(T.faq)}</b></header>
   <input id="faqq" class="search" type="search" placeholder="${esc(T.search)}" value="${esc(faqQuery)}">
-  <div class="card warn">${esc(T.faqDraft)}</div>
-  <div id="faqlist">${cats || `<p class="note">${esc(T.noResults)}</p>`}</div>
+  <div id="faqlist">${faqBody()}</div>
+  <p class="note draft">${esc(T.faqDraft)}</p>
   <div class="card ask"><b>${esc(T.notFound)}</b><p>${esc(T.askLater)}</p><button class="wide" disabled>${esc(T.askBtn)}</button></div>`;
 }
 
@@ -220,7 +230,7 @@ function render() {
   document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'he' ? 'rtl' : 'ltr';
   document.body.dataset.theme = S.theme;
   const T = t();
-  document.querySelectorAll('[data-view]').forEach((b) => { b.textContent = T[b.dataset.view]; b.classList.toggle('on', b.dataset.view === (view === 'reminders' ? prevView : view)); });
+  document.querySelectorAll('.tabs [data-view]').forEach((b) => { const v = b.dataset.view; b.innerHTML = icon('tab' + v[0].toUpperCase() + v.slice(1)) + `<span>${esc(T[v])}</span>`; b.classList.toggle('on', b.dataset.view === (view === 'reminders' ? prevView : view)); });
   const main = document.getElementById('main');
   main.innerHTML = view === 'faq' ? renderFaq() : view === 'reminders' ? renderReminders() : view === 'now' ? renderNow() : view === 'today' ? renderToday() : view === 'shabbat' ? renderShabbat() : renderSettings();
 }
@@ -245,8 +255,10 @@ function checkReminders() {
 }
 
 document.addEventListener('click', (ev) => {
-  const b = ev.target.closest('[data-view],[data-act],[data-row],[data-rem-id]');
+  const b = ev.target.closest('[data-view],[data-act],[data-row],[data-rem-id],[data-cat]');
   if (!b) return;
+  if (b.dataset.cat) { faqCat = b.dataset.cat; render(); window.scrollTo(0, 0); return; }
+  if (b.dataset.act === 'faqback') { faqCat = null; render(); return; }
   if (b.dataset.remId) {
     const v = b.dataset.remMin === '' ? undefined : +b.dataset.remMin;
     S.reminders = { ...S.reminders, [b.dataset.remId]: v }; save(); render(); return;
@@ -255,7 +267,7 @@ document.addEventListener('click', (ev) => {
   if (b.dataset.act === 'welcome') { S.welcomeDone = false; save(); view = 'now'; render(); return; }
   if (b.dataset.act === 'rem') { prevView = view; view = 'reminders'; render(); return; }
   if (b.dataset.act === 'remdone') { view = prevView || 'now'; render(); return; }
-  if (b.dataset.view) { view = b.dataset.view; openRow = null; render(); }
+  if (b.dataset.view) { view = b.dataset.view; openRow = null; if (view === 'faq') faqCat = null; render(); }
   else if (b.dataset.act === 'prev') { dayOffset--; render(); }
   else if (b.dataset.act === 'next') { dayOffset++; render(); }
   else if (b.dataset.act === 'coords') {
@@ -266,8 +278,7 @@ document.addEventListener('click', (ev) => {
 document.addEventListener('input', (ev) => {
   if (ev.target.id !== 'faqq') return;
   faqQuery = ev.target.value;
-  const tmp = document.createElement('div'); tmp.innerHTML = renderFaq();
-  document.getElementById('faqlist').innerHTML = tmp.querySelector('#faqlist').innerHTML;
+  document.getElementById('faqlist').innerHTML = faqBody();
 });
 document.addEventListener('change', (ev) => {
   const el = ev.target;

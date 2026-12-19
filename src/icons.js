@@ -25,6 +25,11 @@ const P = {
   fastEnd: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><path d="M4 20 20 4"/>',
 };
 P.candlesAfter = P.candles;
+P.tabNow = '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';
+P.tabToday = '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 9h16M9 3v4M15 3v4M8 13h3M8 16h6"/>';
+P.tabShabbat = P.candles;
+P.tabFaq = '<path d="M4 5h16v11H9l-5 4z"/><path d="M10 9a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.2M12 14.2v.1"/>';
+P.tabSettings = '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>';
 
 export function icon(id) {
   const p = P[id];
