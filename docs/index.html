@@ -10,12 +10,12 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark}
-body{--bg:#ffffff;--ink:#14213a;--mut:#5d6b82;--pri:#1d4e89;--on:#ffffff;--acc:#e4572e;--card:#f1f4f9;--line:#dfe5ee}
-body[data-theme=light]{--bg:#fafafa;--ink:#111;--mut:#666;--pri:#ffffff;--on:#111;--acc:#0f7b6c;--card:#f0f0f0;--line:#ddd}
-body[data-theme=night]{--bg:#0e1522;--ink:#e8ecf3;--mut:#93a0b5;--pri:#17233a;--on:#e8ecf3;--acc:#8ab4ff;--card:#17233a;--line:#24324d}
+body{--bg:#f6f7fb;--ink:#14213a;--mut:#5d6b82;--pri:#1d4e89;--on:#ffffff;--acc:#e4572e;--card:#ffffff;--line:#e6eaf1;--sh:0 1px 2px rgba(20,33,58,.06),0 8px 24px rgba(20,33,58,.07);--gold:#e9c46a}
+body[data-theme=light]{--bg:#fbfbfa;--ink:#111;--mut:#666;--pri:#ffffff;--on:#111;--acc:#0f7b6c;--card:#ffffff;--line:#e8e8e6;--sh:0 1px 2px rgba(0,0,0,.05),0 6px 18px rgba(0,0,0,.06)}
+body[data-theme=night]{--bg:#0b111c;--ink:#e8ecf3;--mut:#93a0b5;--pri:#17233a;--on:#e8ecf3;--acc:#8ab4ff;--card:#141d2e;--line:#22304a;--sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -94,6 +94,42 @@ h3{font-size:15px;color:var(--mut);margin:18px 0 4px;font-weight:500}
 .tabs button{min-height:56px;border:0;background:none;border-radius:12px;font-size:12px;color:var(--mut);padding:4px 2px;display:grid;justify-items:center;gap:2px}.tabs .ic{color:currentColor;opacity:1}
 .tabs .on{background:var(--card);color:var(--acc);font-weight:500}
 #toast{position:fixed;inset-inline:16px;bottom:84px;background:var(--acc);color:#fff;padding:14px 16px;border-radius:14px;font-weight:500;max-width:528px;margin:0 auto}
+
+/* modern layer */
+.tnow,.tnext,.list b,.pair strong,.big span,.r1 b,.ends,.nxrow .cd b{font-family:Manrope,Rubik,system-ui,sans-serif;letter-spacing:-.01em}
+.hero{position:relative;overflow:hidden;border:0;box-shadow:var(--sh);border-radius:24px;padding:22px 20px 20px}
+.hero>*{position:relative}
+.sky-art{position:absolute!important;inset:0;width:100%;height:100%;fill:#fff;stroke:#fff;opacity:.14;pointer-events:none}
+.sky-art .cut{fill:currentColor;opacity:1}
+.sky-night{background:linear-gradient(160deg,#0f1c3a,#27406f);color:#fff}.sky-night .sky-art .cut{fill:#1a2c52}
+.sky-dawn{background:linear-gradient(160deg,#2b3a67,#c9746a);color:#fff}
+.sky-morning{background:linear-gradient(160deg,#2a73b8,#6fb7e3);color:#fff}
+.sky-day{background:linear-gradient(160deg,#1d62a8,#3f97d4);color:#fff}
+.sky-evening{background:linear-gradient(160deg,#c45a35,#e39a52);color:#fff}
+.sky-dusk{background:linear-gradient(160deg,#5a3a7a,#d0643f);color:#fff}
+.sky-shabbat{background:linear-gradient(160deg,#141b33,#2b2550);color:#fff}
+.hero .nxrow .tnext{color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.18)}
+.sky-shabbat .nxrow .tnext,.sky-shabbat .pair strong,.sky-shabbat h2{color:var(--gold)}
+.sky-shabbat .sky-art{fill:var(--gold);stroke:var(--gold);opacity:.18}
+.hero .ic{color:#fff}.hero .lbl,.hero .kind{opacity:.85}
+.hero .soon{color:#fff;background:rgba(255,255,255,.22);padding:2px 8px;border-radius:10px}
+.pair div{background:rgba(255,255,255,.1);backdrop-filter:blur(2px)}
+.daybar{margin:0 0 14px;padding:0 2px}
+.track{position:relative;height:6px;border-radius:3px;background:var(--line);margin:10px 0 6px}
+.fill{position:absolute;inset-block:0;inset-inline-start:0;border-radius:3px;background:linear-gradient(90deg,#f2b134,var(--acc))}
+.mk{position:absolute;top:50%;width:8px;height:8px;margin-inline-start:-4px;margin-top:-4px;border-radius:50%;background:var(--bg);border:2px solid var(--mut)}
+.mk.past{border-color:var(--acc);background:var(--acc)}
+.me{position:absolute;top:50%;width:16px;height:16px;margin-inline-start:-8px;margin-top:-8px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 25%,transparent)}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}.ends span{display:inline-flex;align-items:center;gap:4px}.ends .ic{width:18px;height:18px}
+.list{background:var(--card);border-radius:18px;box-shadow:var(--sh);padding:4px 16px}
+.list li:last-child{border-bottom:0}
+.list li{padding:14px 2px}
+.card,.tile{border:0;box-shadow:var(--sh);background:var(--card)}
+.set .list{padding:4px 12px}
+.tabs{box-shadow:0 -6px 24px rgba(20,33,58,.07);border-top:0}
+main>*{animation:fade .25s ease both}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+h3{margin:22px 2px 8px}
 </style>
 <nav class="tabs"><button data-view="now">Сейчас</button><button data-view="today">Сегодня</button><button data-view="shabbat">Шаббат</button><button data-view="faq">Вопросы</button><button data-view="settings">Настройки</button></nav>
 <div id="toast" hidden role="status"></div>

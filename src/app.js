@@ -82,6 +82,9 @@ function renderNow() {
   const isSat = day.dow === 6;
   const inShabbat = (isSat && !(day.zmanim.havdala && ms >= day.zmanim.havdala.t)) || (day.dow === 5 && day.zmanim.candles && ms >= day.zmanim.candles.t);
   const title = inShabbat ? PERIODS[S.lang].shabbat : PERIODS[S.lang][period];
+  const SKY = { night: 'night', chatzotLaila: 'night', alos: 'dawn', misheyakir: 'dawn', netz: 'morning', sofShema: 'morning', sofTefila: 'morning', chatzot: 'day', minchaGedola: 'day', shkia: 'dusk', tzeit: 'night' };
+  let sky = inShabbat ? 'shabbat' : SKY[period] || 'day';
+  if (!inShabbat && period === 'minchaGedola' && day.zmanim.plag && ms >= day.zmanim.plag.t) sky = 'evening';
   const tl = timeline(L, iso).filter((e) => e.t > ms && (S.visible.includes(e.id) || e.id.startsWith('fast')));
   const next = tl[0];
   const nextName = (e) => (e.label ? `${nm(e.id)}: ${e.label}` : nm(e.id));
@@ -92,7 +95,8 @@ function renderNow() {
     <div><p class="lbl2">${esc(t().now)}</p><p class="tnow">${fmt(ms, L.tz)}</p></div>
     <p class="period">${esc(title)}</p>
   </section>
-  ${next ? `<section class="hero">
+  ${dayBar(day, ms, L)}
+  ${next ? `<section class="hero sky-${sky}">${skyArt(sky)}
     <p class="lbl">${esc(t().next)}${soon ? ` · <b class="soon">${esc(t().soon)}</b>` : ''}</p>
     <h2 class="nm">${icon(next.id)}${esc(nextName(next))}</h2>
     <p class="kind">${esc(isEnd(next) ? t().deadline : t().startsAt)}</p>
@@ -100,6 +104,29 @@ function renderNow() {
   </section>` : ''}
   <ul class="list">${tl.slice(1, 6).map((e) => `<li><span class="nm">${icon(e.id)}${esc(nextName(e))}</span><b>${fmt(e.t, L.tz)}</b></li>`).join('')}</ul>
   ${eventsBlock(day)}`;
+}
+
+// Day progress: a line from sunrise to sunset with the current moment and the day's zmanim.
+function dayBar(day, ms, L) {
+  const z = day.zmanim, a = z.netz?.t, b = z.shkia?.t;
+  if (a == null || b == null) return '';
+  const pos = (t) => Math.min(100, Math.max(0, ((t - a) / (b - a)) * 100));
+  const marks = ['sofShema', 'sofTefila', 'chatzot', 'minchaGedola', 'plag', 'candles'].filter((id) => z[id]?.t != null && S.visible.includes(id));
+  const inDay = ms >= a && ms <= b;
+  return `<div class="daybar" aria-hidden="true"><div class="track"><div class="fill" style="width:${pos(ms)}%"></div>
+    ${marks.map((id) => `<span class="mk${z[id].t < ms ? ' past' : ''}" style="inset-inline-start:${pos(z[id].t)}%" title="${esc(nm(id))}"></span>`).join('')}
+    ${inDay ? `<span class="me" style="inset-inline-start:${pos(ms)}%"></span>` : ''}</div>
+    <div class="ends"><span>${icon('netz')}${fmt(roundForDisplay(a, 'start'), L.tz)}</span><span>${fmt(roundForDisplay(b, 'end'), L.tz)}${icon('shkia')}</span></div></div>`;
+}
+
+// Large faint illustration behind the next-zman card, by time of day.
+function skyArt(sky) {
+  const sunY = { dawn: 92, morning: 52, day: 30, evening: 70, dusk: 98 }[sky];
+  let art;
+  if (sky === 'night') art = '<circle cx="250" cy="40" r="26"/><circle cx="262" cy="32" r="24" class="cut"/><circle cx="60" cy="30" r="2"/><circle cx="120" cy="60" r="1.6"/><circle cx="190" cy="22" r="1.8"/><circle cx="300" cy="90" r="1.5"/><circle cx="90" cy="110" r="1.4"/>';
+  else if (sky === 'shabbat') art = '<path d="M296 40v34M320 40v34" stroke-width="7"/><path d="M296 32c-5-6-2-12 0-16 3 4 6 9 0 16zM320 32c-5-6-2-12 0-16 3 4 6 9 0 16z"/>';
+  else art = `<circle cx="270" cy="${sunY}" r="34"/><path d="M0 128h340" stroke-width="2"/>`;
+  return `<svg class="sky-art" viewBox="0 0 340 140" preserveAspectRatio="xMaxYMin slice" aria-hidden="true">${art}</svg>`;
 }
 
 function isEnd(e) {
@@ -153,7 +180,7 @@ function renderShabbat() {
   const L = loc(), { fri, sat } = getShabbat(nowIn(L).toISODate(), L, settings());
   const line = (id, z) => (z ? `<li><span class="nm">${icon(id)}${esc(nm(id))}</span><b>${show(z)}</b></li>` : '');
   const mev = sat.mevarchim;
-  return `<section class="hero shab"><p class="lbl">${esc(t().parsha)}</p><h2>${esc(sat.parsha || sat.holidays[0] || '')}</h2>
+  return `<section class="hero shab sky-shabbat">${skyArt('shabbat')}<p class="lbl">${esc(t().parsha)}</p><h2>${esc(sat.parsha || sat.holidays[0] || '')}</h2>
   <p class="sub"><span dir="ltr">${esc(DateTime.fromISO(fri.iso).toFormat('dd.MM'))}–${esc(DateTime.fromISO(sat.iso).toFormat('dd.MM'))}</span> · ${esc(sat.hebDate)}</p>
   <div class="pair"><div><small>${esc(nm('candles'))}</small><strong>${show(fri.zmanim.candles || fri.zmanim.candlesAfter)}</strong></div>
   <div><small>${esc(nm('havdala'))}</small><strong>${show(sat.zmanim.havdala || sat.zmanim.candlesAfter)}</strong></div></div></section>
