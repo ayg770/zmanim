@@ -95,6 +95,7 @@ function renderNow() {
     <div><p class="lbl2">${esc(t().now)}</p><p class="tnow">${fmt(ms, L.tz)}</p></div>
     <p class="period">${esc(title)}</p>
   </section>
+  ${nowGuide(day, ms, L, period, inShabbat)}
   ${dayBar(day, ms, L)}
   ${next ? `<section class="hero sky-${sky}">${skyArt(sky)}
     <p class="lbl">${esc(t().next)}${soon ? ` · <b class="soon">${esc(t().soon)}</b>` : ''}</p>
@@ -104,6 +105,68 @@ function renderNow() {
   </section>` : ''}
   <ul class="list">${tl.slice(1, 6).map((e) => `<li><span class="nm">${icon(e.id)}${esc(nextName(e))}</span><b>${fmt(e.t, L.tz)}</b></li>`).join('')}</ul>
   ${eventsBlock(day)}`;
+}
+
+// "What is it time for now": one line of guidance for the current period (draft wording, to be reviewed by a rabbi).
+const GUIDE = {
+  he: {
+    night: [['השלמת ערבית וק״ש של ערבית', 'עד עלות השחר {alosNext}'], ['ק״ש שעל המיטה']],
+    alos: [['ברכות השחר ולימוד לקראת התפילה'], ['טלית ותפילין מ-{misheyakir}', 'tf'], ['טלית מ-{misheyakir}', 'holy']],
+    misheyakir: [['טלית ותפילין, ק״ש', 'tf'], ['טלית, ק״ש', 'holy'], ['במובחר שמונה עשרה עם הנץ {netz}']],
+    netz: [['ק״ש ותפילת שחרית'], ['ק״ש עד {sofShema}']],
+    sofShema: [['תפילת שחרית עד {sofTefila}'], ['ק״ש עם ברכותיה עדיין אפשר']],
+    sofTefila: [['השלמת שחרית עד חצות {chatzot}'], ['תפילין אפשר כל היום', 'tf']],
+    chatzot: [['מוקדם למנחה'], ['מנחה מ-{minchaGedola}']],
+    minchaGedola: [['זמן תפילת מנחה'], ['עד השקיעה {shkia}']],
+    plag: [['מנחה עד השקיעה {shkia}'], ['בשעת הצורך ערבית מוקדמת']],
+    plagFri: [['הדלקת נרות שבת עד {candles}'], ['מנחה']],
+    shkia: [['בין השמשות'], ['מי שלא התפלל מנחה – מיד'], ['ערבית מ-{tzeit}']],
+    tzeit: [['ערבית וק״ש של ערבית'], ['ק״ש שעל המיטה, רצוי עד חצות {chatzotLaila}']],
+    shabbatEve: [['שבת קודש: קבלת שבת, ערבית, קידוש']],
+    motzei: [['הבדלה'], ['מלאכה מותרת אחרי "ברוך המבדיל" או הבדלה']],
+    friCandles: 'נרות שבת: {candles}', omer: 'ספירת העומר: {omer}', fast: '{fast} עד {fastEnd}', label: 'מה עושים עכשיו', draft: 'טיוטה',
+  },
+  ru: {
+    night: [['Восполнить Маарив и вечерний Шма', 'до рассвета {alosNext}'], ['Шма перед сном']],
+    alos: [['Утренние благословения и учёба перед молитвой'], ['талит и тфилин с {misheyakir}', 'tf'], ['талит с {misheyakir}', 'holy']],
+    misheyakir: [['Талит и тфилин, Шма', 'tf'], ['Талит, Шма', 'holy'], ['лучше всего Амида с восходом {netz}']],
+    netz: [['Шма и Шахарит'], ['Шма до {sofShema}']],
+    sofShema: [['Шахарит до {sofTefila}'], ['Шма с благословениями ещё можно']],
+    sofTefila: [['Шахарит ещё можно до полудня {chatzot}'], ['тфилин можно весь день', 'tf']],
+    chatzot: [['Для Минхи ещё рано'], ['Минха с {minchaGedola}']],
+    minchaGedola: [['Время Минхи'], ['до заката {shkia}']],
+    plag: [['Минха до заката {shkia}'], ['при необходимости ранний Маарив']],
+    plagFri: [['Зажечь свечи Шаббата до {candles}'], ['Минха']],
+    shkia: [['Сумерки'], ['кто не молился Минху — сразу'], ['Маарив с {tzeit}']],
+    tzeit: [['Маарив и вечерний Шма'], ['Шма перед сном, лучше до {chatzotLaila}']],
+    shabbatEve: [['Шаббат: встреча Шаббата, Маарив, кидуш']],
+    motzei: [['Авдала'], ['работа разрешена после «Барух а-мавдиль» или авдалы']],
+    friCandles: 'свечи Шаббата: {candles}', omer: 'Омер: {omer}', fast: '{fast} до {fastEnd}', label: 'Что делать сейчас', draft: 'черновик',
+  },
+};
+function nowGuide(day, ms, L, period, inShabbat) {
+  const G = GUIDE[S.lang], z = day.zmanim;
+  const near = (n) => getDay(DateTime.fromISO(day.iso).plus({ days: n }).toISODate(), L, settings());
+  const holy = inShabbat || day.holidays.length && day.candleMode !== 'beforeShkia' && (day.zmanim.havdala || day.candleMode === 'afterHavdala');
+  const v = {};
+  for (const [k, x] of Object.entries(z)) if (x?.t != null) v[k] = fmt(roundForDisplay(x.t, x.kind), L.tz);
+  const tmr = near(1);
+  v.alosNext = ms > (z.alos?.t ?? 0) && period !== 'night' ? fmt(roundForDisplay(tmr.zmanim.alos?.t, 'start'), L.tz) : v.alos;
+  let key = period === 'chatzotLaila' ? 'night' : period;
+  if (period === 'minchaGedola' && z.plag && ms >= z.plag.t) key = day.dow === 5 && z.candles && ms < z.candles.t ? 'plagFri' : 'plag';
+  if (inShabbat && day.dow === 5) key = 'shabbatEve';
+  if (day.motzei && z.havdala && ms >= z.havdala.t && (period === 'tzeit')) key = 'motzei';
+  const parts = (G[key] || []).filter(([, tag]) => !tag || (tag === 'tf' ? !holy : tag === 'holy' ? holy : true))
+    .map(([s]) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] || '')).filter((s) => !/\s$|-$/.test(s));
+  if (key === 'night' && v.alosNext) parts[0] += ' ' + (G.night[0][1].replace('{alosNext}', v.alosNext));
+  const extra = [];
+  if (day.dow === 5 && !inShabbat && key !== 'plagFri' && z.candles) extra.push(G.friCandles.replace('{candles}', v.candles));
+  if (key === 'tzeit' && tmr.omer) extra.push(G.omer.replace('{omer}', tmr.omer));
+  for (const f of day.fasts) if (f.end && ms < f.end && (!f.start || ms >= f.start)) extra.push(G.fast.replace('{fast}', f.name).replace('{fastEnd}', fmt(roundForDisplay(f.end, 'start'), L.tz)));
+  if (!parts.length) return '';
+  const cat = { night: 'night', tzeit: 'night', shkia: 'shabbat', alos: 'morning', misheyakir: 'morning', netz: 'morning', sofShema: 'morning', sofTefila: 'prayer', chatzot: 'day', minchaGedola: 'day', plag: 'day', plagFri: 'shabbat', shabbatEve: 'shabbat', motzei: 'shabbat' }[key] || 'morning';
+  return `<button class="guide" data-cat-go="${cat}"><span class="glbl">${esc(G.label)} <small>· ${esc(G.draft)}</small></span>
+    <span class="gmain">${esc(parts[0])}</span>${parts.length > 1 || extra.length ? `<span class="gsub">${esc([...parts.slice(1), ...extra].join(' · '))}</span>` : ''}</button>`;
 }
 
 // Day/night bar: from sunrise to sunset (or sunset to sunrise at night) with a marker for "now".
@@ -297,8 +360,9 @@ function checkReminders() {
 }
 
 document.addEventListener('click', (ev) => {
-  const b = ev.target.closest('[data-view],[data-act],[data-row],[data-rem-id],[data-cat]');
+  const b = ev.target.closest('[data-view],[data-act],[data-row],[data-rem-id],[data-cat],[data-cat-go]');
   if (!b) return;
+  if (b.dataset.catGo) { view = 'faq'; faqCat = b.dataset.catGo; faqQuery = ''; render(); window.scrollTo(0, 0); return; }
   if (b.dataset.cat) { faqCat = b.dataset.cat; render(); window.scrollTo(0, 0); return; }
   if (b.dataset.act === 'faqback') { faqCat = null; render(); return; }
   if (b.dataset.remId) {
